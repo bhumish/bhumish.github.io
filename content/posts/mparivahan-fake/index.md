@@ -1,24 +1,102 @@
 ---
-title: "Dissection of fake RTO (mParivahan) app - Digital Frauds"
+title: "Analysis of fake RTO (mParivahan) app - Digital Frauds"
 date: 2026-11-27
 draft: false
 tags: ["security", "android", "fraud", "cyber-fraud", "india"]
 categories: ["Security Research"]
-description: "Reverse engineering a fake Indian RTO application to check how it empties its users' bank accounts"
+description: "Reverse engineering a fake Indian RTO application to check how it empties its users' bank accounts."
 ---
 Recently there has been a rise in digital frauds where the fraudsters lure less-vigilant users into downloading malicious APK and stealing banking information through them. I recently received a SMS, saying that my car has some fines associated with it, and I need to pay the fine using official (RTO - mParivahan) app. This article takes us through my journey to find what malicious things this app is designed to do.
 
 I received this SMS recently:
-{{< figure src="sms.png" alt="Image" align="center" >}}
-
-Since my telecom provider Airtel categorized it as SPAM, this also came to my mind - ***if Airtel already knows this is a bad URL, why can't they directly report it to [CERT-IN](https://www.cert-in.org.in/) through some automation?*** 
-
-Since many of the digital frauds start with SMS, Indian Govt and telecom providers can collaborate and take action on such URLs before they claim any victim. Privacy would be an issue, hence the telecom provider may not check every SMS, but when they find a pattern (too many SMS, links within SMS, newly registered links, links taking to download of APKs, etc), they should flag those SMS and the CERT team can take action.
+{{< figure src="sms1.jpeg" alt="Image" align="center" >}}
 
 
-I went to the URL to download that APK. The loon-n-feel of that page was very similar to the Google Play Store. Anyone can get duped to trust this as the real Play Store and download the APK files present there. Downloaded that in a temp Genymotion emulator, and installed it. Kept my BurpSuite and Logcat running to see what happens. Also did some further analysis using MobSF and ChatGPT, for a static review.
+I went to the link to download that APK. The loon-and-feel of that page was very similar to the Google Play Store. Anyone can get duped to trust this as the real Play Store and download the APK files present there. Downloaded that in a temp Genymotion emulator, and installed it. Kept my BurpSuite and Logcat running to see what happens. Also did some further analysis using MobSF and ChatGPT, for a static review.
 
-{{< figure src="play1.png" alt="Image" align="center" >}}
+#### I did not give my OTP, still my money was lost. How?
+
+People often believe that money can be deducted only when they type their OTP to authorize the transaction. But this case helps us understand, why any app with dangerous permissions can bypass that step.
+
+The view of this app is very convincing, showing that you are installing the original app, where they are using the Google Play Store's update page:
+
+{{< figure src="ui1.png" alt="Image" align="center" >}}
+
+This app first asks the permission to make a VPN connection. Using VPN, they can monitor and change the incoming and outgoing data:
+
+{{< figure src="vpn.png" alt="Image" align="center" >}}
+
+After you allow VPN, they would contact their server and fetch a different app. For being more convincing, next screen shows the tricolor line at the top, uses words like *Digital India*, *Government of India*, *Ministry of Road Transport and Highways*, *NIC*.
+
+{{< figure src="ui.png" alt="Image" align="center" >}}
+
+This is the mistake that, which everyone needs to be aware of - do not allow any app to *Install unknown apps* on your phone. This way they would bypass the security checks that are present on Google's official Play Store, and they can install any virus/malware apps on your phone.
+
+{{< figure src="unknown-app.png" alt="Image" align="center" >}}
+
+Installs the second app which is more dangerous:
+
+{{< figure src="second-app.png" alt="Image" align="center" >}}
+
+Now, what are the permissions on your phone that the app is asking:
+
+{{< figure src="send-view-sms.png" alt="Image" align="center" >}}
+
+If you click ALLOW here, the app would be able to send and view all the SMS on your phone. If you remember the process to install any new UPI or banking app on your phone, you would know that the app needs to send SMS from your phone for verification. After verification, all the transactions happen through OTP received on your phone.
+
+Now when you have given the permission to send and view SMS, it means this app will be able to install any new UPI application on your phone and get verified. Later they can use the UPI PIN to send money to their own accounts. 
+
+{{< figure src="phone-manage.png" alt="Image" align="center" >}}
+
+Next permission is make and manage phone calls. If you are making a large transaction, the bank calls you to verify and get authorization on that transaction. When this app has the rights to manage such phone calls, even if the bank calls you, they are going to attend those calls and approve the transactions without you noticing that.
+
+{{< figure src="notif.png" alt="Image" align="center" >}}
+
+{{< figure src="bg-run.png" alt="Image" align="center" >}}
+
+As you can see above, the next permission it takes is to read your notifications and let the app run in background. This is not just reading notifications, but can also turn ON do-not-disturb in your phone. When the fraudsters are doing any transaction, they would turn this ON while running in background. This means, you would not know that any banking SMS or Call came to your phone. Imagine you are sleeping at night, they would carry out the fraud transactions and your account would be empty in the morning, without you knowing anything or getting any notification.
+
+#### How are they taking your UPI or Card details
+
+After allowing these permissions, once you open the app, it shows you the screen to check your vehicle's challan status. When you enter your phone number and vehicle's number, it would later ask you to verify the ownership by paying Rs 1. Since this is just a token amount of Rs 1, you would not think twice for paying this. However, the main agenda of this app is to gather your UPI or Card details. 
+
+{{< figure src="app1.png" alt="Image" align="center" >}}
+
+{{< figure src="app2.png" alt="Image" align="center" >}}
+
+After agreeing to pay the amount of Rs 1, the app would take you to payment options screen:
+
+{{< figure src="app3.png" alt="Image" align="center" >}}
+
+If you select UPI, you would be asked to enter your UPI PIN for the payment of Rs 1. See the other details in this screen, this looks same as the original UPI screens, and the amount (Rs 1), the receiver (mParivahan - MoRTH) also seem correct.
+
+{{< figure src="upi1.png" alt="Image" align="center" >}}
+
+However, even after you enter your correct PIN, you would see this Payment Failed message. Because in reality, there is no payment being made. They are just taking your phone number and UPI PIN so they can further mis-use it.
+
+{{< figure src="upi2.png" alt="Image" align="center" >}}
+
+Below I am now showing you what happens in the backend. This app sends your phone number and UPI PIN to the fraudster, which can be later misused. This means, they would be able to install any new UPI app in your phone, and use this UPI PIN to authorize any transactions.
+
+{{< figure src="upi3.png" alt="Image" align="center" >}}
+
+Also, you may think that UPI transaction failed so let me try card payment. You move to the card screen: 
+
+{{< figure src="card.png" alt="Image" align="center" >}}
+
+Very similar to the UPI part, once you enter your card details, they would be sent to the fraudster. The transaction would fail.
+
+{{< figure src="card2.png" alt="Image" align="center" >}}
+
+Since no actual transaction was done in your account this time, you would not suspect this app and you would continue your routine life. Later when they want to empty your bank account, they would wait for the right moment when you are not going to pay attention to your phone for some time (when you are sleeping, busy at office, phone is in charging mode and you haven't used your phone for long time).
+
+
+
+This is how, they take your money without you giving them any OTP and authorization.
+
+Below are more technical details regarding this application. If you are interested, you may continue reading.
+
+## Technical Details of the APK
 
 ### APK Information
 
@@ -381,4 +459,10 @@ For anyone who has installed this or similar APK files:
 - Check for suspicious outgoing SMS messages, calls and banking activity.
 - From a clean device, change passwords for important accounts and contact financial institutions promptly if sensitive information may have been exposed.
 
-Users should obtain NextGen mParivahan only through its official distribution channels and verify the publisher before installing it.
+Users should obtain applications only through their official distribution channels (i.e. Google Play Store for Android) and verify the publisher before installing it. Do no install apps from Unknown Sources.
+
+## Idea 
+
+Since my telecom provider Airtel categorized it as SPAM, this also came to my mind - ***if Airtel already knows this is a bad URL, why can't they directly report it to [CERT-IN](https://www.cert-in.org.in/) through some automation?*** 
+
+Since many of the digital frauds start with SMS, Indian Govt and telecom providers can collaborate and take action on such URLs before they claim any victim. Privacy would be an issue, hence the telecom provider may not check every SMS, but when they find a pattern (too many SMS, links within SMS, newly registered links, links taking to download of APKs, etc), they should flag those SMS and the CERT team can take action.
