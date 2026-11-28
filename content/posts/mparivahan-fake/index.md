@@ -2,97 +2,334 @@
 title: "Analysis of fake RTO (mParivahan) app - Digital Frauds"
 date: 2026-11-27
 draft: false
-tags: ["security", "android", "fraud", "cyber-fraud", "india"]
+tags: ["security", "android", "fraud", "cyber-fraud", "India"]
 categories: ["Security Research"]
 description: "Reverse engineering a fake Indian RTO application to check how it empties its users' bank accounts."
 ---
-Recently there has been a rise in digital frauds where the fraudsters lure less-vigilant users into downloading malicious APK and stealing banking information through them. I recently received a SMS, saying that my car has some fines associated with it, and I need to pay the fine using official (RTO - mParivahan) app. This article takes us through my journey to find what malicious things this app is designed to do.
+# A Fake mParivahan App: How a ₹1 Challan Scam Can Put Your Bank Account at Risk
 
-I received this SMS recently:
+Recently, there has been a noticeable rise in digital fraud across India. Fraudsters are finding increasingly convincing ways to trick people into downloading malicious applications and then using those applications to steal sensitive information, including banking credentials.
+
+I recently received an SMS claiming that my car had pending traffic fines and that I needed to pay them using the official RTO mParivahan application.
+
+At first glance, the message looked like a routine traffic challan notification. However, something about it made me curious. Instead of simply ignoring it, I decided to investigate what would happen if someone followed the instructions.
+
+This article takes you through my journey of analysing this suspicious application, understanding what it does behind the scenes, and discovering how it could put someone's bank account at risk.
+
+## It started with an SMS about a pending traffic challan
+
+This is the SMS I received:
+
 {{< figure src="sms1.jpeg" alt="Image" align="center" >}}
 
+The message directed me to a website from where I could download an APK file. For those unfamiliar with the term, an APK is simply the file format used to install applications on Android phones.
 
-I went to the link to download that APK. The loon-and-feel of that page was very similar to the Google Play Store. Anyone can get duped to trust this as the real Play Store and download the APK files present there. Downloaded that in a temp Genymotion emulator, and installed it. Kept my BurpSuite and Logcat running to see what happens. Also did some further analysis using MobSF and ChatGPT, for a static review.
+I opened the link in a temporary Genymotion Android emulator, an isolated environment that allowed me to examine the application without putting my personal phone or data at risk.
 
-#### I did not give my OTP, still my money was lost. How?
+The website looked remarkably similar to the Google Play Store. Its design, layout and presentation were convincing enough that an ordinary user could easily mistake it for an official download page.
 
-People often believe that money can be deducted only when they type their OTP to authorize the transaction. But this case helps us understand, why any app with dangerous permissions can bypass that step.
+I downloaded the APK and installed it while keeping Burp Suite and Android Logcat running. These tools allowed me to observe the application's network activity and what it was doing on the device. I also performed a static review using MobSF and ChatGPT to understand its internal structure and identify suspicious functionality.
 
-The view of this app is very convincing, showing that you are installing the original app, where they are using the Google Play Store's update page:
+What I discovered was much more concerning than a fake traffic challan payment page.
+
+## How can fraudsters steal your money even when you don't share an OTP?
+
+Most people believe that money can leave their bank account only when they enter an OTP to approve a transaction.
+
+Unfortunately, this is not always how digital fraud works. Fraudsters can first collect sensitive information and gain access to different features of a compromised phone. They can then use that information in subsequent attacks.
+
+Let's look at how this particular application works.
+
+### Step 1: Making a fake application look genuine
+
+The first thing that caught my attention was the download and update interface.
+
+Instead of displaying an ordinary APK installation screen, the application presented a page that closely resembled the Google Play Store's application update page.
 
 {{< figure src="ui1.png" alt="Image" align="center" >}}
 
-This app first asks the permission to make a VPN connection. Using VPN, they can monitor and change the incoming and outgoing data:
+This is a simple but effective trick. People are familiar with the Google Play Store and generally trust applications that appear to come from it.
+
+By copying its appearance, fraudsters try to create a false sense of security and encourage users to proceed without questioning the installation.
+
+But the real activity begins after this screen.
+
+### Step 2: Asking for permission to establish a VPN connection
+
+The application next asks the user to allow a VPN connection.
 
 {{< figure src="vpn.png" alt="Image" align="center" >}}
 
-After you allow VPN, they would contact their server and fetch a different app. For being more convincing, next screen shows the tricolor line at the top, uses words like *Digital India*, *Government of India*, *Ministry of Road Transport and Highways*, *NIC*.
+A VPN normally creates a secure route through which internet traffic travels. It is commonly used to protect connections when accessing the internet.
+
+However, when a suspicious application creates its own VPN connection, we need to be careful.
+
+Depending on how it is implemented, the application may be able to route network traffic through its own service and observe certain information about that traffic. This does not automatically mean that it can read encrypted banking passwords or modify every secure connection, but it gives the application an additional way to interact with the phone's network activity.
+
+During my analysis, I observed that the application successfully established a VPN connection.
+
+That is certainly not something I would expect from an application whose stated purpose is simply to check vehicle challan details.
+
+### Step 3: Installing another application in the background of the process
+
+After the initial stage, the application proceeds to install another application.
+
+To make the installation appear more trustworthy, the next screen uses familiar government-related branding. It displays the Indian tricolour and references organisations and initiatives such as *Digital India*, *Government of India*, *Ministry of Road Transport and Highways* and *NIC*.
 
 {{< figure src="ui.png" alt="Image" align="center" >}}
 
-This is the mistake that, which everyone needs to be aware of - do not allow any app to *Install unknown apps* on your phone. This way they would bypass the security checks that are present on Google's official Play Store, and they can install any virus/malware apps on your phone.
+This is an important part of the trick. The user is made to believe that they are installing or updating an official government application.
+
+However, the APK I analysed does not use the official mParivahan application package identifier. Instead, it installs a completely different application.
+
+The first application is essentially acting as an installer for the second one.
+
+### Step 4: The permission that should immediately raise a red flag
+
+During the installation process, the application asks the user to allow it to install unknown applications.
 
 {{< figure src="unknown-app.png" alt="Image" align="center" >}}
 
-Installs the second app which is more dangerous:
+This is one of the most important warning signs in the entire process.
+
+Android normally encourages users to install applications through trusted sources such as the Google Play Store. Applications downloaded from websites or messaging links are treated differently.
+
+When you allow an application to install unknown apps, you are allowing it to initiate the installation of APK files obtained outside the Play Store.
+
+This does not automatically disable every Android security feature, but it removes an important layer of protection by allowing applications from untrusted sources to be installed.
+
+For an application that claims to provide vehicle challan information, there is absolutely no obvious reason to request this capability.
+
+**My advice: Never enable the installation of unknown applications just because a website or an application asks you to do so. Always verify why that permission is needed.**
+
+Once the installation process is completed, the second application appears on the phone.
 
 {{< figure src="second-app.png" alt="Image" align="center" >}}
 
-Now, what are the permissions on your phone that the app is asking:
+This is where things become considerably more serious.
+
+## What happens when you grant these permissions?
+
+The second application starts requesting access to different features of your phone.
+
+Some of these permissions may sound harmless when presented individually. However, when we look at them together, a very different picture emerges.
+
+### Step 5: Access to your SMS messages
+
+One of the permissions requested by the application is access to send and view SMS messages.
 
 {{< figure src="send-view-sms.png" alt="Image" align="center" >}}
 
-If you click ALLOW here, the app would be able to send and view all the SMS on your phone. If you remember the process to install any new UPI or banking app on your phone, you would know that the app needs to send SMS from your phone for verification. After verification, all the transactions happen through OTP received on your phone.
+Think about the kind of information you receive through SMS.
 
-Now when you have given the permission to send and view SMS, it means this app will be able to install any new UPI application on your phone and get verified. Later they can use the UPI PIN to send money to their own accounts. 
+Your phone may receive messages containing:
+
+- Banking OTPs.
+- UPI registration and verification messages.
+- Transaction notifications.
+- Password reset codes.
+- Alerts about withdrawals and payments.
+
+When you grant an application permission to read and receive SMS messages, it can access messages covered by those permissions. The ability to send SMS messages also allows it to send messages from your device.
+
+Now consider what this means in the hands of a fraudster.
+
+They may be able to monitor incoming verification messages and collect information that could help them attempt further attacks against your accounts.
+
+For example, an OTP received through SMS may be visible to an application that has been granted the necessary SMS access.
+
+This is one of the reasons why installing an unknown application and granting it SMS permissions can be extremely dangerous.
+
+### Step 6: Access to your phone and calling functionality
+
+The next set of permissions relates to your phone and calling functionality.
 
 {{< figure src="phone-manage.png" alt="Image" align="center" >}}
 
-Next permission is make and manage phone calls. If you are making a large transaction, the bank calls you to verify and get authorization on that transaction. When this app has the rights to manage such phone calls, even if the bank calls you, they are going to attend those calls and approve the transactions without you noticing that.
+The application requests access to information about your phone and the ability to initiate calls.
+
+Why would an application that claims to check traffic challans need this information?
+
+There is no obvious connection between checking a vehicle's challan status and accessing phone-related information or initiating calls.
+
+These permissions can expose certain telephony details and provide additional functionality that could be abused.
+
+For example, such information may help fraudsters understand the device and its mobile connection. The ability to initiate calls could also be misused.
+
+It is important to understand that this permission does not automatically allow an application to answer incoming bank calls or approve transactions on your behalf. However, when combined with other forms of access, it adds to the overall risk.
+
+### Step 7: Reading notifications and staying active in the background
+
+The next permission is particularly concerning.
 
 {{< figure src="notif.png" alt="Image" align="center" >}}
 
+The application requests notification-listener access.
+
+In simple terms, this can allow an application to monitor notifications generated by other applications on your phone.
+
+Think about the notifications you receive every day. Your banking application may display transaction alerts, payment confirmations and other sensitive information. Messaging applications may display private message previews, and other services may show account verification details.
+
+An application with notification-listener access may be able to read information contained in these notifications.
+
+The application also has background functionality that allows its services to continue running beyond the time when you are actively using it.
+
 {{< figure src="bg-run.png" alt="Image" align="center" >}}
 
-As you can see above, the next permission it takes is to read your notifications and let the app run in background. This is not just reading notifications, but can also turn ON do-not-disturb in your phone. When the fraudsters are doing any transaction, they would turn this ON while running in background. This means, you would not know that any banking SMS or Call came to your phone. Imagine you are sleeping at night, they would carry out the fraud transactions and your account would be empty in the morning, without you knowing anything or getting any notification.
+Why does this matter?
 
-#### How are they taking your UPI or Card details
+Imagine that you have installed this application and then closed it. You might assume that nothing is happening because you are no longer looking at it.
 
-After allowing these permissions, once you open the app, it shows you the screen to check your vehicle's challan status. When you enter your phone number and vehicle's number, it would later ask you to verify the ownership by paying Rs 1. Since this is just a token amount of Rs 1, you would not think twice for paying this. However, the main agenda of this app is to gather your UPI or Card details. 
+However, certain services can continue running in the background.
+
+When combined with SMS access and notification monitoring, this creates an opportunity for the application to keep collecting sensitive information even when you are using other applications or have put your phone aside.
+
+There is no need for the fake mParivahan screen to remain open for these background activities to be useful to the fraudster.
+
+This is what makes the application particularly dangerous: **the activity that puts your information at risk can continue even when you are not actively interacting with the application.**
+
+## How are they collecting your UPI and card details?
+
+So far, we have looked at the permissions requested by the application. But what happens when the victim actually opens it?
+
+This is where the fraud becomes more convincing.
+
+After granting the requested permissions, the application displays a screen that appears to let you check the challan status of your vehicle.
+
+You enter your mobile number and vehicle registration number.
+
+The application then asks you to verify vehicle ownership by making a payment of just ₹1.
 
 {{< figure src="app1.png" alt="Image" align="center" >}}
 
 {{< figure src="app2.png" alt="Image" align="center" >}}
 
-After agreeing to pay the amount of Rs 1, the app would take you to payment options screen:
+A payment of ₹1 does not usually raise suspicion. Most people would consider it a small verification charge and proceed without giving it much thought.
+
+But the real objective is not to collect ₹1. It is to collect your payment information.
+
+### Step 8: The fake payment screen
+
+After agreeing to pay ₹1, the application takes you to a payment options screen.
 
 {{< figure src="app3.png" alt="Image" align="center" >}}
 
-If you select UPI, you would be asked to enter your UPI PIN for the payment of Rs 1. See the other details in this screen, this looks same as the original UPI screens, and the amount (Rs 1), the receiver (mParivahan - MoRTH) also seem correct.
+You are then given the option to pay using UPI or a debit/credit card.
+
+Let's look at what happens when you select UPI.
+
+### Step 9: Capturing your UPI PIN
+
+When you select UPI, the application displays a screen asking you to enter your UPI PIN.
 
 {{< figure src="upi1.png" alt="Image" align="center" >}}
 
-However, even after you enter your correct PIN, you would see this Payment Failed message. Because in reality, there is no payment being made. They are just taking your phone number and UPI PIN so they can further mis-use it.
+At first glance, the screen looks convincing. The amount is only ₹1, and the receiver's name appears as mParivahan - MoRTH.
+
+Everything seems consistent with the original reason for installing the application.
+
+But there is a very important difference.
+
+You are interacting with a payment screen presented by an application that has already shown multiple signs of being malicious.
+
+A UPI PIN is extremely sensitive information. It is the secret used to authorise payments from your bank account.
+
+You should enter it only in the trusted UPI application's genuine payment-authorisation interface, never in an unfamiliar form or screen presented by an unknown APK.
+
+After entering the PIN, the application displays a message saying that the payment has failed.
 
 {{< figure src="upi2.png" alt="Image" align="center" >}}
 
-Below I am now showing you what happens in the backend. This app sends your phone number and UPI PIN to the fraudster, which can be later misused. This means, they would be able to install any new UPI app in your phone, and use this UPI PIN to authorize any transactions.
+This is another clever part of the deception.
+
+You believe that the payment did not go through. Since no money appears to have been deducted, you may assume that nothing harmful has happened.
+
+However, a failed payment message does not mean that the information you entered has remained safe.
+
+### Step 10: What happens behind the scenes?
+
+This is where the network traffic captured during my analysis becomes particularly important.
 
 {{< figure src="upi3.png" alt="Image" align="center" >}}
 
-Also, you may think that UPI transaction failed so let me try card payment. You move to the card screen: 
+The captured activity shows the information entered during the fake payment process being sent to a remote endpoint associated with the application.
+
+This is the real objective of the fake payment screen: collecting sensitive payment information rather than completing a genuine ₹1 challan payment.
+
+By collecting a person's mobile number and UPI PIN, fraudsters obtain information that could be abused in subsequent attacks.
+
+However, it is important to understand that a UPI PIN alone does not automatically give someone unrestricted access to a bank account. UPI applications also use device registration and other security checks.
+
+The stolen information can nevertheless make further fraud attempts much easier, particularly when the fraudsters have also obtained access to SMS messages and notifications.
+
+### Step 11: What if you choose card payment instead?
+
+You might think that the UPI payment failed, so you should simply try paying through your debit or credit card.
+
+The application provides that option as well.
 
 {{< figure src="card.png" alt="Image" align="center" >}}
 
-Very similar to the UPI part, once you enter your card details, they would be sent to the fraudster. The transaction would fail.
+Once you enter your card information, the application can collect those details through its fake payment interface.
+
+The captured activity associated with this process also shows the entered information being sent remotely.
 
 {{< figure src="card2.png" alt="Image" align="center" >}}
 
-Since no actual transaction was done in your account this time, you would not suspect this app and you would continue your routine life. Later when they want to empty your bank account, they would wait for the right moment when you are not going to pay attention to your phone for some time (when you are sleeping, busy at office, phone is in charging mode and you haven't used your phone for long time).
+Once again, the transaction fails.
 
+From the user's perspective, it may look like a temporary payment problem. You might simply close the application and continue with your day.
 
+But the sensitive information may already have been collected.
 
-This is how, they take your money without you giving them any OTP and authorization.
+## How can fraud happen without you sharing an OTP at that moment?
+
+Now let's connect all the pieces.
+
+The application uses several tricks together:
+
+1. It impersonates a familiar government application to gain your trust.
+2. It installs a second application that requests access to sensitive phone features.
+3. It obtains SMS permissions that could expose OTPs and other verification messages.
+4. It enables notification monitoring, potentially exposing banking and payment notifications.
+5. It presents fake UPI and card payment screens to collect payment information.
+6. It attempts to communicate with an external server.
+
+The important point is that the fraud does not necessarily need to happen during the initial ₹1 payment.
+
+The payment screen may simply be a way to collect your information. Fraudsters can then use the collected information, together with other compromised access or techniques, to attempt financial fraud later.
+
+They may wait for a moment when you are less likely to notice what is happening: when you are sleeping, busy at work or simply not paying attention to your phone.
+
+However, having these permissions does not automatically mean that the application can bypass every banking or UPI security mechanism. Successful financial fraud still depends on the additional access and steps available to the attackers.
+
+What makes this application dangerous is the combination of information it attempts to collect and the access it obtains on the device.
+
+By the time the victim realises that something is wrong, their sensitive information may already be in the hands of the fraudsters.
+
+## What should you take away from this?
+
+This investigation highlights an important lesson: **a mobile application should never be trusted just because it looks genuine.**
+
+A fake application can copy the appearance of an official government service, use familiar logos and display convincing payment screens.
+
+Before installing any application, especially one claiming to be related to banking, payments, government services or traffic challans, take a moment to verify its publisher and download source.
+
+A few precautions can make a significant difference:
+
+- Download applications only from trusted, official sources.
+- Verify the developer or publisher before installing an application.
+- Never grant SMS, notification or other sensitive permissions to an application without understanding why it needs them.
+- Do not enable installation of unknown applications for an untrusted app or website.
+- Never enter your UPI PIN into a screen presented by an unfamiliar application.
+- Treat unexpected challan payment messages and suspicious links with caution.
+
+For mParivahan, always verify that you are downloading the genuine application published by the National Informatics Centre.
+
+A ₹1 payment may look harmless, but the real cost of trusting the wrong application could be much higher.
+
+**The biggest lesson from this investigation is simple: fraudsters do not always need you to share an OTP during a transaction. Sometimes, they first need you to install the wrong application and give it access to your phone.**
+
 
 Below are more technical details regarding this application. If you are interested, you may continue reading.
 
