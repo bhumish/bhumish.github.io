@@ -1,12 +1,11 @@
 ---
-title: "Analysis of fake RTO (mParivahan) app - Digital Frauds"
+title: "A Fake mParivahan App: How a ₹1 Challan Scam Can Put Your Bank Account at Risk"
 date: 2026-11-27
 draft: false
 tags: ["security", "android", "fraud", "cyber-fraud", "India"]
 categories: ["Security Research"]
 description: "Reverse engineering a fake Indian RTO application to check how it empties its users' bank accounts."
 ---
-# A Fake mParivahan App: How a ₹1 Challan Scam Can Put Your Bank Account at Risk
 
 Recently, there has been a noticeable rise in digital fraud across India. Fraudsters are finding increasingly convincing ways to trick people into downloading malicious applications and then using those applications to steal sensitive information, including banking credentials.
 
@@ -268,7 +267,7 @@ You might think that the UPI payment failed, so you should simply try paying thr
 
 The application provides that option as well.
 
-{{< figure src="card.png" alt="Image" align="center" >}}
+{{< figure src="card-screen.png" alt="Image" align="center" >}}
 
 Once you enter your card information, the application can collect those details through its fake payment interface.
 
@@ -324,7 +323,7 @@ A few precautions can make a significant difference:
 - Never enter your UPI PIN into a screen presented by an unfamiliar application.
 - Treat unexpected challan payment messages and suspicious links with caution.
 
-For mParivahan, always verify that you are downloading the genuine application published by the National Informatics Centre.
+For mParivahan, always verify that you are downloading the genuine application published by the National Informatics Centre over Google Play Store.
 
 A ₹1 payment may look harmless, but the real cost of trusting the wrong application could be much higher.
 
