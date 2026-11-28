@@ -7,7 +7,7 @@ categories: ["Security Research"]
 description: "Reverse engineering a fake Indian RTO application to check how it empties its users' bank accounts."
 ---
 
-# Fake mParivahan App: માત્ર ₹1ના Challan Scamથી તમારું Bank Account કેવી રીતે જોખમમાં આવી શકે છે?
+**Fake mParivahan App: માત્ર ₹1ના Challan Scamથી તમારું Bank Account કેવી રીતે જોખમમાં આવી શકે છે?**
 
 છેલ્લા કેટલાક સમયથી ભારતમાં Digital Fraudના કિસ્સાઓમાં વધારો જોવા મળી રહ્યો છે. Fraudsters હવે લોકોને વધુ વિશ્વાસપાત્ર લાગે એવી રીતોથી ભોળવીને તેમના ફોનમાં malicious applications download કરાવે છે અને પછી તેનો ઉપયોગ કરીને banking details જેવી સંવેદનશીલ માહિતી ચોરી કરવાનો પ્રયાસ કરે છે.
 
@@ -27,9 +27,7 @@ description: "Reverse engineering a fake Indian RTO application to check how it 
 
 મેં આ linkને એક temporary Genymotion Android emulatorમાં ખોલી. Emulator એ એક isolated Android environment છે, જેમાં personal phone અથવા dataને જોખમમાં મૂક્યા વગર applicationની તપાસ કરી શકાય છે.
 
-Websiteનો look અને layout Google Play Store જેવો જ લાગતો હતો. તેની design અને presentation એટલી convincing હતી કે સામાન્ય user પણ તેને official download page સમજી શકે.
-
-મેં APK download કરીને install કરી. આ દરમિયાન Burp Suite અને Android Logcat ચાલુ રાખ્યાં, જેથી applicationની network activity અને ફોનમાં થતી તેની activities જોઈ શકાય. તેની અંદરની રચના અને શંકાસ્પદ functionality સમજવા માટે MobSF અને ChatGPTની મદદથી static analysis પણ કર્યું.
+Websiteનો look અને layout Google Play Store જેવો જ લાગતો હતો. તેની design અને presentation એટલી convincing હતી કે સામાન્ય user પણ તેને official download page સમજી શકે. મેં APK download કરીને install કરી.
 
 જે જાણવા મળ્યું તે માત્ર fake traffic challan payment page કરતાં ઘણું વધારે ચિંતાજનક હતું.
 
